@@ -48,6 +48,7 @@ jobs:
           context: .
           push: true
           build-args: |
-            VITE_AUTH_BASE_URL=https://auth.nezdemkovski.cloud/api/openmarkers/auth
+            VITE_AUTH_ISSUER=https://auth.nezdemkovski.cloud/api/openmarkers
+            VITE_AUTH_CLIENT_ID=2bxTB9FZXW8rVkXCd4N9QJU9-TbnrFh8
           tags: |
             ${{ env.IMAGE_NAME }}:${{ steps.chart.outputs.app_version }}

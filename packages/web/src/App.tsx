@@ -77,6 +77,7 @@ export default function App() {
       .getSession()
       .then((result) => {
         if (result?.data?.session) {
+          setRoute(getRouteFromPath());
           setIsAuthenticated(true);
           setAuthEmail(result.data.user?.email ?? null);
           localStorage.setItem("wasAuthenticated", "1");

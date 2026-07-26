@@ -6,8 +6,6 @@ metadata:
     {{- include "openmarkers.labels" . | nindent 4 }}
 data:
   PORT: {{ .Values.service.targetPort | quote }}
-  AUTH_BASE_URL: {{ .Values.config.authBaseUrl | quote }}
-  AUTH_JWKS_URL: {{ .Values.config.authJwksUrl | quote }}
-  AUTH_JWT_ISSUER: {{ .Values.config.authJwtIssuer | quote }}
-  AUTH_JWT_AUDIENCE: {{ .Values.config.authJwtAudience | quote }}
-  VITE_AUTH_BASE_URL: {{ .Values.config.authBaseUrl | quote }}
+  AUTH_ISSUER: {{ .Values.config.authIssuer | quote }}
+  AUTH_CLIENT_ID: {{ .Values.config.authClientId | quote }}
+  AUTH_MCP_RESOURCE: {{ .Values.config.authMcpResource | quote }}

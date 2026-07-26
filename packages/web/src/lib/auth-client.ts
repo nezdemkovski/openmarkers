@@ -1,3 +1,5 @@
+import { createAuthClient } from "@nezdemkovski/auth/client";
+
 type AuthResult = {
   data?: unknown;
   error?: {
@@ -5,26 +7,34 @@ type AuthResult = {
   } | null;
 };
 
-function redirectTo(path: string): never {
-  window.location.assign(path);
-  throw new Error("Redirecting");
-}
+const sdk = createAuthClient({
+  issuer: import.meta.env.VITE_AUTH_ISSUER,
+  clientId: import.meta.env.VITE_AUTH_CLIENT_ID,
+});
+
+let initialization: Promise<Awaited<ReturnType<typeof sdk.initialize>>> | null =
+  null;
+
+const initialize = () => {
+  if (!initialization) {
+    initialization =
+      window.location.pathname === "/auth/callback"
+        ? sdk.handleCallback()
+        : sdk.initialize();
+  }
+  return initialization;
+};
 
 async function getSession() {
-  const res = await fetch("/api/auth/session");
-  if (!res.ok) {
-    return { data: null, error: { message: "Could not load session" } };
-  }
-
-  const data = await res.json();
-  if (!data.authenticated) {
+  const session = await initialize();
+  if (!session) {
     return { data: null, error: null };
   }
 
   return {
     data: {
       session: true,
-      user: data.user
+      user: session.user,
     },
     error: null
   };
@@ -33,13 +43,20 @@ async function getSession() {
 export const authClient = {
   getSession,
   signIn: {
-    email: async (): Promise<AuthResult> => redirectTo("/api/auth/login")
+    email: async (): Promise<AuthResult> => {
+      await sdk.signIn({ returnTo: "/dashboard" });
+      return { data: null, error: null };
+    },
   },
   signUp: {
-    email: async (): Promise<AuthResult> => redirectTo("/api/auth/signup")
+    email: async (): Promise<AuthResult> => {
+      await sdk.signIn({ returnTo: "/dashboard" });
+      return { data: null, error: null };
+    },
   },
   signOut: async (): Promise<AuthResult> => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await sdk.signOut();
+    initialization = null;
     return { data: { ok: true }, error: null };
   },
   changeEmail: async (): Promise<AuthResult> => {
@@ -51,12 +68,6 @@ export const authClient = {
 };
 
 export async function getAuthToken(): Promise<string | null> {
-  const res = await fetch("/api/auth/token");
-
-  if (!res.ok) {
-    return null;
-  }
-
-  const data = await res.json().catch(() => null);
-  return typeof data?.token === "string" ? data.token : null;
+  await initialize();
+  return sdk.getAccessToken();
 }

@@ -1,19 +1,11 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-const authApiUrlMock = mock((path: string) => `https://auth.test${path}`);
-const getAuthSessionCookieMock = mock(() => "openmarkers_session=test");
-const fetchMock = mock(async (_url: string, init?: RequestInit) => {
-  return Response.json({
+const fetchMock = mock(async (_url: string | URL | Request, init?: RequestInit) =>
+  Response.json({
     url: "https://checkout.test/session",
-    received: init?.body ? JSON.parse(String(init.body)) : null
-  });
-});
-
-mock.module("../auth-session.ts", () => ({
-  authApiUrl: authApiUrlMock,
-  authRealmApiUrl: (path: string) => `https://auth.test/api/test${path}`,
-  getAuthSessionCookie: getAuthSessionCookieMock
-}));
+    received: init?.body ? JSON.parse(String(init.body)) : null,
+  }),
+);
 
 const { handleBillingCheckout } = await import("./billing.ts");
 
@@ -21,58 +13,39 @@ const checkoutRequest = (body: unknown) =>
   new Request("https://openmarkers.test/api/billing/checkout", {
     method: "POST",
     headers: {
+      Authorization: "Bearer user-access-token",
       "Content-Type": "application/json",
-      Host: "openmarkers.test"
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   });
 
 describe("billing checkout route", () => {
   beforeEach(() => {
-    authApiUrlMock.mockClear();
-    getAuthSessionCookieMock.mockClear();
+    process.env.AUTH_ISSUER = "https://auth.test/api/openmarkers";
     fetchMock.mockClear();
     globalThis.fetch = fetchMock;
   });
 
-  test("returns to the page that started checkout", async () => {
+  test("creates checkout through the authenticated realm client", async () => {
     const response = await handleBillingCheckout(
       checkoutRequest({
         slug: "ai-requests-50",
-        returnTo: "/dashboard/category/lipids?range=90d#chart"
-      })
+        returnTo: "/dashboard/settings",
+      }),
     );
 
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      url: "https://checkout.test/session",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [, init] = fetchMock.mock.calls[0];
-    const payload = JSON.parse(String(init?.body));
-
-    expect(payload.successUrl).toBe(
-      "https://openmarkers.test/dashboard/category/lipids?range=90d&checkout=success#chart"
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe(
+      "https://auth.test/api/openmarkers/billing/checkout",
     );
-    expect(payload.returnUrl).toBe(
-      "https://openmarkers.test/dashboard/category/lipids?range=90d&checkout=cancelled#chart"
+    expect(new Headers(init?.headers).get("authorization")).toBe(
+      "Bearer user-access-token",
     );
-  });
-
-  test("falls back to settings for unsafe return paths", async () => {
-    const response = await handleBillingCheckout(
-      checkoutRequest({
-        slug: "ai-requests-50",
-        returnTo: "https://evil.test/callback"
-      })
-    );
-
-    expect(response.status).toBe(200);
-    const [, init] = fetchMock.mock.calls[0];
-    const payload = JSON.parse(String(init?.body));
-
-    expect(payload.successUrl).toBe(
-      "https://openmarkers.test/dashboard/settings?checkout=success"
-    );
-    expect(payload.returnUrl).toBe(
-      "https://openmarkers.test/dashboard/settings?checkout=cancelled"
-    );
+    expect(JSON.parse(String(init?.body))).toEqual({ slug: "ai-requests-50" });
   });
 });

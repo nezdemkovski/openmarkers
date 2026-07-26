@@ -64,7 +64,6 @@ export {
 export { enrichUserData } from "./enrich";
 export { LANGS, makeI18n } from "./i18n";
 export { buildPrompt } from "./promptBuilder";
-export { verifyToken } from "./auth";
 export { db } from "./db";
 export {
   importDataSchema,

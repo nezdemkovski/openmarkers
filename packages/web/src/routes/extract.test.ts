@@ -92,7 +92,7 @@ describe("extract route billing reservations", () => {
       totalRemaining: 0
     };
 
-    const response = await handleExtract(extractRequest());
+    const response = await handleExtract(extractRequest(), { userId: "user-1" });
 
     expect(response.status).toBe(429);
     expect(reserveAiRequestMock).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe("extract route billing reservations", () => {
   test("releases the reservation when AI extraction fails", async () => {
     generationError = new Error("provider unavailable");
 
-    const response = await handleExtract(extractRequest());
+    const response = await handleExtract(extractRequest(), { userId: "user-1" });
 
     expect(response.status).toBe(500);
     expect(reserveAiRequestMock).toHaveBeenCalledTimes(1);
@@ -111,7 +111,7 @@ describe("extract route billing reservations", () => {
   });
 
   test("commits the reservation only after valid extraction results are produced", async () => {
-    const response = await handleExtract(extractRequest());
+    const response = await handleExtract(extractRequest(), { userId: "user-1" });
 
     expect(response.status).toBe(200);
     expect(reserveAiRequestMock).toHaveBeenCalledTimes(1);

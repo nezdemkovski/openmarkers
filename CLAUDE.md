@@ -24,11 +24,11 @@ Per-package `.env` files (not at root — Turborepo best practice):
 
 **`packages/web/.env`** — used by API server and Vite dev server:
 - `DATABASE_URL` — Postgres connection string
-- `AUTH_BASE_URL` — Better Auth project endpoint
-- `AUTH_JWKS_URL` — Better Auth JWKS endpoint
-- `AUTH_JWT_ISSUER` — expected JWT issuer
-- `AUTH_JWT_AUDIENCE` — expected JWT audience, comma-separated when both browser session JWTs and OAuth access JWTs are accepted. Production includes `openmarkers`, `https://auth.nezdemkovski.cloud/api/openmarkers`, and `https://openmarkers.app/mcp`.
-- `VITE_AUTH_BASE_URL` — Better Auth project endpoint for the browser
+- `AUTH_ISSUER` — OpenMarkers realm issuer
+- `AUTH_CLIENT_ID` — public application client id
+- `AUTH_MCP_RESOURCE` — MCP resource audience
+- `AUTH_SERVICE_CLIENT_ID` / `AUTH_SERVICE_CLIENT_SECRET` — backend billing usage connection
+- `VITE_AUTH_ISSUER` / `VITE_AUTH_CLIENT_ID` — browser build-time auth configuration
 
 **`.env`** (root) — used only by drizzle-kit commands:
 - `DATABASE_URL` — Postgres connection string
@@ -51,7 +51,6 @@ packages/
 │   └── src/
 │       ├── schema/app.ts           — Drizzle schema (profiles, categories, biomarkers, results, user_preferences)
 │       ├── db.ts                   — Drizzle + bun:sql connection singleton
-│       ├── auth.ts                 — JWT validation via jose + configured Better Auth JWKS
 │       ├── index.ts                — Async CRUD functions with authUserId scoping, re-exports, enrichUserData
 │       ├── types.ts                — All shared type interfaces (DB + computed data) + UnitSystem enum
 │       ├── seed.ts                 — Import from JSON files (requires authUserId)
@@ -74,7 +73,8 @@ packages/
     └── src/
         ├── server.ts               — Bun.serve: auth middleware + API routes + MCP + static files
         ├── lib/api.ts              — Frontend fetch wrapper with JWT auth headers
-        ├── lib/auth-client.ts      — Better Auth client (createAuthClient from better-auth/react)
+        ├── auth-server.ts          — SDK verification for application and MCP audiences
+        ├── lib/auth-client.ts      — Browser SDK adapter for OAuth 2.1 + PKCE
         ├── App.tsx                 — Root: auth gate → AuthPage or main app
         ├── components/AuthPage.tsx  — Login/signup form with "Try Demo" button
         ├── types.ts                — Re-exports from @openmarkers/db + presentation types
@@ -97,24 +97,23 @@ Application tables:
 
 ### Auth Flow
 
-Better Auth is provided by the shared homelab auth service. It manages users,
-passwords, and sessions per project. Security is based on asymmetric JWT
-verification (RS256).
+Better Auth is provided by the shared auth realm. OpenMarkers consumes it only
+through `@nezdemkovski/auth`.
 
 **Full flow:**
-1. **Sign-up/Sign-in**: Frontend calls `authClient.signUp()`/`signIn()` → hits the configured Better Auth project endpoint (`VITE_AUTH_BASE_URL`). Better Auth validates credentials and sets a session cookie
-2. **Getting a JWT**: Before every API call, `getAuthToken()` requests a short-lived JWT from Better Auth using the session cookie
+1. **Sign-up/Sign-in**: Frontend starts OAuth 2.1 Authorization Code + PKCE through the realm issuer
+2. **Getting a JWT**: `@nezdemkovski/auth/client` exchanges the callback code and refreshes short-lived access tokens
 3. **API calls**: Frontend sends `Authorization: Bearer <jwt>` header with every `/api/*` request (set up in `lib/api.ts`)
-4. **Backend verification**: `server.ts` extracts the Bearer token → `verifyToken()` (`packages/db/src/auth.ts`) verifies JWT signature against Better Auth's public keys (JWKS from `AUTH_JWKS_URL`) using `jose` library → extracts `sub` (userId) → passes it to all DB functions for ownership scoping
+4. **Backend verification**: `auth-server.ts` validates issuer, audience, signature, token kind, and app client through the SDK
 
 **Key files:**
-- `packages/web/src/lib/auth-client.ts` — Better Auth client (`createAuthClient`) + JWT helper
+- `packages/web/src/lib/auth-client.ts` — browser auth SDK adapter
 - `packages/web/src/lib/api.ts` — Attaches JWT to every fetch
-- `packages/db/src/auth.ts` — `verifyToken()` via JWKS
-- `packages/web/src/server.ts` — Auth middleware extracting Bearer token
+- `packages/web/src/auth-server.ts` — application/MCP resource verification
+- `packages/web/src/routes/billing.ts` — user billing client plus service reservation lifecycle
 
 **Other auth contexts:**
-- **MCP**: OpenMarkers is the OAuth protected resource server. It advertises `/.well-known/oauth-protected-resource` and delegates authorization to the shared auth realm from `AUTH_JWT_ISSUER`. Remote clients should connect to `https://openmarkers.app/mcp`; local clients can use `http://localhost:3000/mcp`. Bearer tokens are extracted and validated through `verifyToken()`, then `authUserId` is passed to all tool registrations. The auth realm must allow the MCP resource URL as a valid OAuth audience/resource.
+- **MCP**: OpenMarkers advertises `/.well-known/oauth-protected-resource` and validates the explicit `AUTH_MCP_RESOURCE` audience. Dynamic MCP client ids are accepted only for this resource; application API tokens remain pinned to `AUTH_CLIENT_ID`.
 - **Demo mode**: Client-side only, loads `demo.json` without auth
 
 ### API Routes

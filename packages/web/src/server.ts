@@ -1,16 +1,12 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { verifyToken } from "@openmarkers/db";
 import { createMcpHandler } from "@openmarkers/mcp-server";
 
 import {
-  handleAuthCallback,
-  handleAuthLogin,
-  handleAuthLogout,
-  handleAuthSession,
-  handleAuthToken,
-} from "./auth-session.ts";
+  verifyApplicationRequest,
+  verifyMcpRequest,
+} from "./auth-server.ts";
 import {
   handleMcpOAuthPreflight,
   handleOAuthProtectedResource,
@@ -63,12 +59,13 @@ const MAX_BODY_SIZE = 20 * 1024 * 1024;
 
 async function requireAuth(
   req: Request,
+  kind: "application" | "mcp" = "application",
 ): Promise<{ userId: string } | Response> {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ")) {
-    const result = await verifyToken(authHeader.slice(7));
-    if (result) return { userId: result.userId };
-  }
+  const result =
+    kind === "mcp"
+      ? await verifyMcpRequest(req)
+      : await verifyApplicationRequest(req);
+  if (result) return { userId: result.userId };
   return error("Unauthorized", 401);
 }
 
@@ -134,24 +131,6 @@ export function startWebServer(opts: {
     )
       return handleMcpOAuthPreflight();
 
-    if (method === "GET" && path === "/api/auth/login")
-      return handleAuthLogin(req, "login");
-
-    if (method === "GET" && path === "/api/auth/signup")
-      return handleAuthLogin(req, "signup");
-
-    if (method === "GET" && path === "/auth/callback")
-      return handleAuthCallback(req);
-
-    if (method === "GET" && path === "/api/auth/session")
-      return handleAuthSession(req);
-
-    if (method === "GET" && path === "/api/auth/token")
-      return handleAuthToken(req);
-
-    if (method === "POST" && path === "/api/auth/logout")
-      return handleAuthLogout(req);
-
     if (
       path === "/.well-known/oauth-authorization-server" ||
       path === "/authorize" ||
@@ -204,7 +183,7 @@ export function startWebServer(opts: {
     }
 
     if (path === "/mcp" && mcpHandler) {
-      const auth = await requireAuth(req);
+      const auth = await requireAuth(req, "mcp");
       if (!authResult(auth)) {
         const proto =
           req.headers.get("x-forwarded-proto") || url.protocol.replace(":", "");
@@ -412,7 +391,7 @@ export function startWebServer(opts: {
     if (method === "POST" && path === "/api/extract") {
       const auth = await requireAuth(req);
       if (!authResult(auth)) return auth;
-      return handleExtract(req);
+      return handleExtract(req, auth);
     }
 
     if (method === "POST" && path === "/api/billing/checkout") {

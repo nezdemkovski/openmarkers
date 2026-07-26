@@ -12,7 +12,7 @@
         "package.json"
       ],
       "outputs": ["dist/**"],
-      "env": ["VITE_AUTH_BASE_URL"]
+      "env": ["VITE_AUTH_ISSUER", "VITE_AUTH_CLIENT_ID"]
     },
     "dev": {
       "cache": false,
@@ -21,11 +21,11 @@
     "dev:api": {
       "env": [
         "DATABASE_URL",
-        "AUTH_BASE_URL",
-        "AUTH_JWKS_URL",
-        "AUTH_JWT_ISSUER",
-        "AUTH_JWT_AUDIENCE",
-        "OAUTH_SECRET"
+        "AUTH_ISSUER",
+        "AUTH_CLIENT_ID",
+        "AUTH_MCP_RESOURCE",
+        "AUTH_SERVICE_CLIENT_ID",
+        "AUTH_SERVICE_CLIENT_SECRET"
       ],
       "cache": false,
       "persistent": true

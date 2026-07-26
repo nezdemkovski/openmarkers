@@ -115,7 +115,10 @@ RULES:
 
 Extract ALL results from this document:`;
 
-export async function handleExtract(req: Request): Promise<Response> {
+export async function handleExtract(
+  req: Request,
+  auth: { userId: string },
+): Promise<Response> {
   const usage = await getAiRequestUsage(req);
   if (!usage.unlimited && usage.totalRemaining <= 0) {
     return error("AI extraction credits are depleted", 429);
@@ -140,7 +143,7 @@ export async function handleExtract(req: Request): Promise<Response> {
     else if (ext === "jpg" || ext === "jpeg") mediaType = "image/jpeg";
   }
 
-  const reservation = await reserveAiRequest(req);
+  const reservation = await reserveAiRequest(auth.userId);
   if (!reservation) {
     return error("Could not reserve AI request credit", 502);
   }
@@ -174,7 +177,7 @@ export async function handleExtract(req: Request): Promise<Response> {
     });
 
     if (!aiOutput?.results) {
-      await releaseAiRequest(req, reservation).catch(() => {});
+      await releaseAiRequest(auth.userId, reservation).catch(() => {});
       return error("Could not extract results from this file.", 400);
     }
 
@@ -269,7 +272,7 @@ export async function handleExtract(req: Request): Promise<Response> {
     }
 
     if (accepted.length === 0) {
-      await releaseAiRequest(req, reservation).catch(() => {});
+      await releaseAiRequest(auth.userId, reservation).catch(() => {});
       return error(
         "Could not extract any valid results from this file. Try a clearer image or PDF.",
         400,
@@ -312,9 +315,9 @@ export async function handleExtract(req: Request): Promise<Response> {
       bioCategoryMap[id] = ref.category;
     }
 
-    const committed = await commitAiRequest(req, reservation);
+    const committed = await commitAiRequest(auth.userId, reservation);
     if (!committed) {
-      await releaseAiRequest(req, reservation).catch(() => {});
+      await releaseAiRequest(auth.userId, reservation).catch(() => {});
       return error("Could not commit AI request credit", 502);
     }
 
@@ -327,7 +330,7 @@ export async function handleExtract(req: Request): Promise<Response> {
       categoryMap: bioCategoryMap,
     });
   } catch (err: unknown) {
-    await releaseAiRequest(req, reservation).catch(() => {});
+    await releaseAiRequest(auth.userId, reservation).catch(() => {});
     console.error("Extraction error:", err);
     return error(
       "Failed to extract lab results. Try a clearer image or PDF.",

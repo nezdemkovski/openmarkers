@@ -1,6 +1,6 @@
-const AUTH_ISSUER = process.env.AUTH_JWT_ISSUER;
+const AUTH_ISSUER = process.env.AUTH_ISSUER;
 if (!AUTH_ISSUER) {
-  throw new Error("AUTH_JWT_ISSUER environment variable is required");
+  throw new Error("AUTH_ISSUER environment variable is required");
 }
 
 const CORS_HEADERS = {

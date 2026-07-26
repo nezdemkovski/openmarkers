@@ -142,10 +142,10 @@ export default function PrivacyPolicy({ onBack }: PrivacyPolicyProps) {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-foreground">Cookies</h2>
+            <h2 className="text-lg font-semibold text-foreground">Authentication</h2>
             <p>
-              We use a single session cookie set by Better Auth for authentication
-              purposes only. We do not use tracking cookies, analytics cookies,
+              We store OAuth session credentials in your browser only for
+              authentication. We do not use tracking cookies, analytics cookies,
               or advertising cookies.
             </p>
           </section>
